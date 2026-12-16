@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: cloudforge-real-ssh
+    runtime: node
+    plan: free
+    buildCommand: npm install --ignore-scripts
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: CLOUDFORGE_SECRET
+        generateValue: true

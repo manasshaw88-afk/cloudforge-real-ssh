@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CloudForge Real SSH</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f1626;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 20px 16px;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .card {
+      width: 100%; max-width: 460px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+    }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 11px;
+      background: linear-gradient(135deg, #34d399, #22d3ee);
+      color: #052e16; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+    h1 { margin: 0; font-size: 17px; color: #fff; }
+    p { margin: 6px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    label { display: block; font-size: 12px; font-weight: 600; margin: 16px 0 6px; color: #cbd5e1; }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      background: #080d18; border: 1px solid #293548; color: #fff;
+      font-family: ui-monospace, Menlo, monospace; font-size: 13px;
+    }
+    .btn {
+      width: 100%; margin-top: 12px; padding: 11px;
+      border-radius: 10px; border: none; cursor: pointer;
+      background: var(--emerald); color: #052e16;
+      font-weight: 700; font-size: 13px;
+    }
+    .btn:disabled { opacity: 0.55; }
+    .status {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+      font-size: 12px; line-height: 1.45;
+      background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fecdd3; display: none;
+    }
+    .info {
+      margin-top: 16px; padding: 12px; border-radius: 10px;
+      background: #0a101d; border: 1px solid var(--border);
+      font-size: 11px; color: var(--muted); line-height: 1.55;
+    }
+    code {
+      background: #162033; padding: 2px 5px; border-radius: 5px;
+      color: var(--cyan); font-family: ui-monospace, Menlo, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="row">
+      <div class="logo">CF</div>
+      <div>
+        <h1>CloudForge Real SSH</h1>
+        <p>Connect to your live Node.js SSH backend (zero simulated data).</p>
+      </div>
+    </div>
+
+    <label for="urlInput">CloudForge Backend URL</label>
+    <input id="urlInput" type="url" placeholder="http://127.0.0.1:3150" />
+    <button class="btn" id="connectBtn">Connect to Real Backend</button>
+    <div class="status" id="statusBox"></div>
+
+    <div class="info">
+      <strong>How to start the real backend:</strong><br />
+      1. In Termux / Linux, run:<br />
+      <code>cd ~/.gemini/antigravity-cli/scratch/free-vps-cloud &amp;&amp; pnpm dev</code><br />
+      2. Or deploy the Next.js app to Render / your VPS and enter its <code>https://...</code> URL above.
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "cf_real_backend_url";
+      const urlInput = document.getElementById("urlInput");
+      const btn = document.getElementById("connectBtn");
+      const statusBox = document.getElementById("statusBox");
+
+      const saved = localStorage.getItem(STORAGE_KEY) || "http://127.0.0.1:3150";
+      urlInput.value = saved;
+
+      if (window.location.search.indexOf("err=unreachable") !== -1) {
+        statusBox.style.display = "block";
+        statusBox.textContent = "Could not reach backend at " + saved + ". Start the server and try again.";
+      }
+
+      async function tryConnect(silent) {
+        const raw = urlInput.value.trim().replace(/\/+$/, "");
+        if (!raw) return;
+        localStorage.setItem(STORAGE_KEY, raw);
+        btn.disabled = true;
+        btn.textContent = "Checking server...";
+        if (!silent) statusBox.style.display = "none";
+
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 3500);
+          const res = await fetch(raw + "/api/health", { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const info = await res.json();
+          if (info.service !== "cloudforge-real-ssh") {
+            throw new Error("Different app running on this port");
+          }
+          window.location.href = raw;
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "Connect to Real Backend";
+          statusBox.style.display = "block";
+          statusBox.textContent = "Backend unreachable at " + raw + " (" + (err.message || "offline") + "). Start `pnpm dev` or enter your live server URL.";
+        }
+      }
+
+      btn.onclick = () => tryConnect(false);
+      tryConnect(true);
+    })();
+  </script>
+</body>
+</html>

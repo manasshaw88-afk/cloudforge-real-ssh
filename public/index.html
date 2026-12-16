@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudForge Real SSH — Live Linux VPS Control Panel</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f1626;
+      --surface2: #0a101d;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at top, rgba(16, 185, 129, 0.08), transparent 55%), var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(7, 11, 20, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #34d399, #22d3ee);
+      color: #052e16; font-weight: 800; font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .title { font-weight: 700; font-size: 15px; color: #fff; }
+    .sub { font-size: 11px; color: var(--muted); }
+    .badge {
+      display: inline-block; font-size: 10px; font-weight: 700;
+      color: #6ee7b7; background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 999px; padding: 2px 8px; margin-left: 6px;
+    }
+    main { padding: 16px; }
+    button {
+      font-family: inherit; cursor: pointer; border: none; outline: none;
+      transition: opacity 0.15s ease, transform 0.08s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--emerald); color: #052e16; font-weight: 700;
+      font-size: 12px; padding: 9px 14px; border-radius: 10px;
+    }
+    .btn-secondary {
+      background: #172033; color: var(--text); border: 1px solid #293548;
+      font-weight: 600; font-size: 12px; padding: 7px 11px; border-radius: 9px;
+    }
+    .btn-warn {
+      background: rgba(245, 158, 11, 0.12); color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      font-weight: 600; font-size: 12px; padding: 7px 11px; border-radius: 9px;
+    }
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.12); color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      font-weight: 600; font-size: 12px; padding: 7px 11px; border-radius: 9px;
+    }
+
+    .summary-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px;
+    }
+    @media (min-width: 760px) {
+      .summary-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 14px;
+    }
+    .sum-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+
+    .layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 860px) {
+      .layout { grid-template-columns: 320px 1fr; align-items: start; }
+    }
+    .srv-card {
+      width: 100%; text-align: left; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 13px; color: var(--text); margin-bottom: 8px;
+    }
+    .srv-card.active {
+      background: #101b2e; border-color: rgba(16, 185, 129, 0.7);
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25);
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    }
+    .pill-ok { background: var(--emerald-soft); color: #6ee7b7; }
+    .pill-bad { background: rgba(244, 63, 94, 0.14); color: #fda4af; }
+    .dot { width: 6px; height: 6px; border-radius: 999px; }
+
+    .detail { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .detail-head {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .tabs {
+      display: flex; gap: 4px; overflow-x: auto; padding: 0 12px;
+      background: #0c1220; border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent; color: var(--muted); font-size: 12px; font-weight: 600;
+      padding: 11px 12px; border-bottom: 2px solid transparent; white-space: nowrap;
+    }
+    .tab-btn.active { color: #6ee7b7; border-bottom-color: var(--emerald); }
+    .tab-body { padding: 16px; }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    @media (min-width: 640px) { .metrics-grid { grid-template-columns: repeat(4, 1fr); } }
+    .metric { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .metric-val { font-size: 18px; font-weight: 700; color: #fff; margin-top: 4px; }
+
+    .two-col { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 720px) { .two-col { grid-template-columns: 1fr 1fr; } }
+
+    .item-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 11px; margin-top: 7px; font-size: 12px;
+    }
+    .term-wrap { background: #04070f; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .term-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; background: #090f1c; border-bottom: 1px solid var(--border); }
+    .chip { background: #121c30; color: #cbd5e1; border: 1px solid #243147; border-radius: 6px; padding: 4px 8px; font-size: 11px; }
+    .term-out { height: 280px; overflow-y: auto; padding: 12px; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+    .term-form { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--border); background: #070c17; }
+    .term-input { flex: 1; background: transparent; border: none; outline: none; color: #fff; font-size: 12px; }
+
+    input, select, textarea {
+      width: 100%; background: #0b1220; color: #fff; border: 1px solid #293548;
+      border-radius: 9px; padding: 8px 10px; font-size: 13px;
+    }
+    .msg-ok { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); color: #a7f3d0; padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; white-space: pre-wrap; }
+    .msg-err { background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.4); color: #fecdd3; padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; white-space: pre-wrap; }
+
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.78);
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-card {
+      width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+      background: #0c1322; border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+    }
+    .empty-box {
+      border: 1px dashed var(--border); border-radius: 16px; padding: 28px 18px;
+      text-align: center; background: rgba(15, 22, 38, 0.4);
+    }
+    .guide-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 20px; text-align: left; }
+    @media (min-width: 640px) { .guide-grid { grid-template-columns: repeat(3, 1fr); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap header-row">
+      <div class="brand">
+        <div class="logo">CF</div>
+        <div>
+          <div class="title">CloudForge Real SSH <span class="badge">LIVE SSH</span></div>
+          <div class="sub">Real Linux VPS control panel (zero simulated data)</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-secondary" id="refreshBtn">Refresh</button>
+        <button class="btn-primary" id="openConnectBtn">+ Connect Real VPS</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="app"></main>
+  <div id="modalRoot"></div>
+
+  <script>
+    (function () {
+      let state = {
+        servers: [],
+        stacks: [],
+        selectedId: null,
+        live: null,
+        loadingLive: false,
+        tab: "overview",
+        actionMsg: null,
+        confirmReboot: false,
+        confirmRemove: false,
+        modalOpen: false,
+        modalBusy: false,
+        modalErr: "",
+        form: { name: "", host: "", port: "22", username: "ubuntu", authType: "password", password: "", privateKey: "", passphrase: "" },
+        termCwd: {},
+        termLog: {},
+        termHist: {},
+        termHistIdx: -1,
+        termBusy: false
+      };
+
+      function esc(s) {
+        return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+      function fmtUptime(sec) {
+        if (!sec || sec <= 0) return "0s";
+        const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+        if (d > 0) return d + "d " + h + "h " + m + "m";
+        if (h > 0) return h + "h " + m + "m";
+        return m + "m " + (sec % 60) + "s";
+      }
+
+      async function api(url, opts) {
+        const res = await fetch(url, { cache: "no-store", ...opts });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        return data;
+      }
+
+      async function loadInitial() {
+        try {
+          const [sRes, stRes] = await Promise.all([api("/api/servers"), api("/api/stacks")]);
+          state.servers = sRes.servers || [];
+          state.stacks = stRes.stacks || [];
+          if (!state.selectedId && state.servers[0]) {
+            state.selectedId = state.servers[0].id;
+            await probeSelected();
+          } else {
+            render();
+          }
+        } catch (e) {
+          render();
+        }
+      }
+
+      async function probeSelected() {
+        if (!state.selectedId) { state.live = null; render(); return; }
+        state.loadingLive = true;
+        render();
+        try {
+          const data = await api("/api/servers/" + encodeURIComponent(state.selectedId));
+          state.live = data;
+          if (data.server) {
+            state.servers = state.servers.map(s => s.id === data.server.id ? data.server : s);
+          }
+        } catch (e) {
+          state.actionMsg = { type: "err", text: e.message };
+        } finally {
+          state.loadingLive = false;
+          render();
+        }
+      }
+
+      async function runPatch(body) {
+        if (!state.selectedId) return;
+        state.actionMsg = null;
+        render();
+        try {
+          const res = await api("/api/servers/" + encodeURIComponent(state.selectedId), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+          const out = (res.commandResult && res.commandResult.stdout ? res.commandResult.stdout : "Success").trim();
+          state.actionMsg = { type: "ok", text: out || "Done" };
+          await probeSelected();
+        } catch (e) {
+          state.actionMsg = { type: "err", text: e.message };
+          render();
+        }
+      }
+
+      function render() {
+        const app = document.getElementById("app");
+        const online = state.servers.filter(s => s.online).length;
+        const cores = state.servers.reduce((a, s) => a + (s.telemetry ? s.telemetry.cpuCores : 0), 0);
+        const ramGb = (state.servers.reduce((a, s) => a + (s.telemetry ? s.telemetry.ramTotalMb : 0), 0) / 1024).toFixed(1);
+        const diskGb = state.servers.reduce((a, s) => a + (s.telemetry ? s.telemetry.diskTotalGb : 0), 0).toFixed(1);
+
+        const summaryHtml =
+          '<div class="summary-grid">' +
+            '<div class="card"><div class="sum-row"><span>Connected Servers</span><strong class="mono">' + online + '/' + state.servers.length + ' online</strong></div></div>' +
+            '<div class="card"><div class="sum-row"><span>Real CPU Cores</span><strong class="mono">' + cores + ' vCPU</strong></div></div>' +
+            '<div class="card"><div class="sum-row"><span>Real Memory</span><strong class="mono">' + ramGb + ' GB</strong></div></div>' +
+            '<div class="card"><div class="sum-row"><span>Real Root Disk</span><strong class="mono">' + diskGb + ' GB</strong></div></div>' +
+          '</div>';
+
+        if (state.servers.length === 0) {
+          app.innerHTML = summaryHtml +
+            '<div class="empty-box">' +
+              '<h2 style="margin:0;color:#fff;font-size:17px">No Real VPS Connected Yet</h2>' +
+              '<p style="color:var(--muted);font-size:12px;max-width:520px;margin:8px auto 16px">Connect any real Linux server (Oracle Cloud Always Free, Google Cloud e2-micro, AWS EC2, DigitalOcean, or local SSH) to run live commands, inspect real hardware, and manage Docker &amp; UFW.</p>' +
+              '<button class="btn-primary" id="emptyConnectBtn">+ Connect Real VPS via SSH</button>' +
+              '<div class="guide-grid">' +
+                '<div class="card"><strong style="color:#6ee7b7;font-size:12px">Oracle Always Free</strong><div style="font-size:11px;color:var(--muted);margin-top:4px">Up to 2 ARM OCPUs + 12 GB RAM &amp; 200 GB storage (card verification required).</div></div>' +
+                '<div class="card"><strong style="color:var(--cyan);font-size:12px">Google Cloud Always Free</strong><div style="font-size:11px;color:var(--muted);margin-top:4px">1x e2-micro (2 shared vCPU, 1 GB RAM, 30 GB disk) in eligible US regions.</div></div>' +
+                '<div class="card"><strong style="color:#a5b4fc;font-size:12px">AWS Free Account Plan</strong><div style="font-size:11px;color:var(--muted);margin-top:4px">$100 sign-up credit + up to $100 earned credits for 6 months with hard spend cap.</div></div>' +
+              '</div>' +
+            '</div>';
+          document.getElementById("emptyConnectBtn").onclick = () => { state.modalErr = ""; state.modalOpen = true; renderModal(); };
+          return;
+        }
+
+        const sidebarHtml = state.servers.map(s =>
+          '<button class="srv-card ' + (s.id === state.selectedId ? "active" : "") + '" data-sel="' + esc(s.id) + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center">' +
+              '<strong style="color:#fff">' + esc(s.name) + '</strong>' +
+              '<span class="pill ' + (s.online ? "pill-ok" : "pill-bad") + '"><span class="dot" style="background:' + (s.online ? "#34d399" : "#fb7185") + '"></span>' + (s.online ? "Online" : "Offline") + '</span>' +
+            '</div>' +
+            '<div class="mono" style="font-size:11px;color:var(--cyan);margin-top:5px">' + esc(s.username + "@" + s.host + ":" + s.port) + '</div>' +
+            '<div style="font-size:11px;color:var(--muted);margin-top:7px;padding-top:6px;border-top:1px solid var(--border)">' +
+              (s.telemetry ? esc(s.telemetry.osPrettyName) + " · " + s.telemetry.cpuCores + "c · " + s.telemetry.ramTotalMb + "MB" : "Awaiting probe") +
+            '</div>' +
+          '</button>'
+        ).join("");
+
+        const activeSrv = (state.live && state.live.server) || state.servers.find(s => s.id === state.selectedId);
+        let detailHtml = "";
+        if (activeSrv) {
+          const t = activeSrv.telemetry;
+          const containers = (state.live && state.live.containers) || [];
+          const ports = (state.live && state.live.ports) || [];
+          const procs = (state.live && state.live.processes) || [];
+          const fw = state.live && state.live.firewall;
+
+          let bodyHtml = "";
+          if (state.tab === "overview") {
+            const metrics = t ? (
+              '<div class="metrics-grid">' +
+                '<div class="metric"><div style="font-size:11px;color:var(--muted)">Load Average</div><div class="metric-val mono">' + t.loadAvg1m + '</div><div class="mono" style="font-size:11px;color:var(--muted)">' + t.loadAvg1m + ' / ' + t.loadAvg5m + ' / ' + t.loadAvg15m + ' (' + t.cpuCores + 'c)</div></div>' +
+                '<div class="metric"><div style="font-size:11px;color:var(--muted)">Real Memory</div><div class="metric-val mono">' + t.ramPercent + '%</div><div class="mono" style="font-size:11px;color:var(--muted)">' + t.ramUsedMb + ' / ' + t.ramTotalMb + ' MB</div></div>' +
+                '<div class="metric"><div style="font-size:11px;color:var(--muted)">Root Disk (/)</div><div class="metric-val mono">' + t.diskPercent + '%</div><div class="mono" style="font-size:11px;color:var(--muted)">' + t.diskUsedGb + ' / ' + t.diskTotalGb + ' GB</div></div>' +
+                '<div class="metric"><div style="font-size:11px;color:var(--muted)">Uptime</div><div class="metric-val mono" style="font-size:15px;color:#6ee7b7">' + fmtUptime(t.uptimeSeconds) + '</div><div style="font-size:11px;color:var(--muted)">' + esc(t.osPrettyName) + '</div></div>' +
+              '</div>'
+            ) : '<div class="card" style="text-align:center;color:var(--muted)">Click Probe Now to fetch hardware telemetry.</div>';
+
+            const procList = procs.length ? procs.map(p =>
+              '<div class="item-row mono"><span><span style="color:var(--muted)">' + esc(p.pid) + '</span> ' + esc(p.command) + '</span><span style="color:var(--cyan)">' + esc(p.cpu) + '% CPU · ' + esc(p.mem) + '%</span></div>'
+            ).join("") : '<div style="font-size:12px;color:var(--muted)">No process data.</div>';
+
+            const portList = ports.length ? ports.map(p =>
+              '<div class="item-row mono"><span style="color:#6ee7b7">' + esc(p.protocol + " " + p.localAddress) + '</span><span style="color:var(--muted);max-width:50%;overflow:hidden;text-overflow:ellipsis">' + esc(p.process) + '</span></div>'
+            ).join("") : '<div style="font-size:12px;color:var(--muted)">No listening sockets reported.</div>';
+
+            bodyHtml = metrics +
+              '<div class="two-col">' +
+                '<div class="card" style="background:var(--surface2)"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px">Top Processes (ps)</div>' + procList + '</div>' +
+                '<div class="card" style="background:var(--surface2)"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px">Listening Ports (ss/netstat)</div>' + portList + '</div>' +
+              '</div>';
+          } else if (state.tab === "terminal") {
+            const cwd = state.termCwd[activeSrv.id] || "~";
+            const logs = state.termLog[activeSrv.id] || [
+              { stdout: "Real SSH session ready for " + activeSrv.username + "@" + activeSrv.host + ":" + activeSrv.port }
+            ];
+            const hostName = (t && t.hostname) || activeSrv.host;
+            const prompt = activeSrv.username + "@" + hostName + ":" + cwd + "$";
+            const chips = ["uname -a", "free -h", "df -h", "uptime", "docker ps", "ss -tulnp", "curl -s ifconfig.me", "clear"]
+              .map(c => '<button type="button" class="chip mono" data-qcmd="' + esc(c) + '">' + esc(c) + '</button>').join("");
+            const outHtml = logs.map(e =>
+              '<div style="margin-bottom:10px">' +
+                (e.cmd ? '<div style="display:flex;justify-content:space-between;gap:8px"><span style="color:#34d399">' + esc(activeSrv.username + "@" + hostName + ":" + (e.cwd || "~") + "$ ") + '<span style="color:#fff">' + esc(e.cmd) + '</span></span>' +
+                  (e.exitCode !== undefined ? '<span class="pill ' + (e.exitCode === 0 ? "pill-ok" : "pill-bad") + '">exit ' + e.exitCode + ' · ' + e.durationMs + 'ms</span>' : '') + '</div>' : '') +
+                (e.stdout ? '<div style="color:#e2e8f0;margin-top:3px">' + esc(e.stdout) + '</div>' : '') +
+                (e.stderr ? '<div style="color:#fcd34d;margin-top:3px">' + esc(e.stderr) + '</div>' : '') +
+                (e.err ? '<div style="color:#fda4af;margin-top:3px">' + esc(e.err) + '</div>' : '') +
+              '</div>'
+            ).join("");
+            bodyHtml =
+              '<div class="term-wrap">' +
+                '<div class="term-chips">' + chips + '</div>' +
+                '<div class="term-out mono" id="termOut">' + outHtml + (state.termBusy ? '<div style="color:var(--muted)">Running on ' + esc(activeSrv.host) + '...</div>' : '') + '</div>' +
+                '<form class="term-form" id="termForm">' +
+                  '<span class="mono" style="color:#34d399;font-size:12px">' + esc(prompt) + '</span>' +
+                  '<input class="term-input mono" id="termInput" placeholder="Type any real Linux command..." ' + (state.termBusy ? "disabled" : "") + ' />' +
+                '</form>' +
+              '</div>';
+          } else if (state.tab === "docker") {
+            const cHtml = containers.length ? containers.map(c =>
+              '<div class="item-row">' +
+                '<div><strong>' + esc(c.name) + '</strong> <span class="pill ' + (c.running ? "pill-ok" : "pill-bad") + '">' + esc(c.status) + '</span><div class="mono" style="font-size:11px;color:var(--muted);margin-top:3px">' + esc(c.image + (c.ports ? " · " + c.ports : "")) + '</div></div>' +
+                '<div style="display:flex;gap:6px">' +
+                  (c.running
+                    ? '<button class="btn-secondary" data-dock-op="stop" data-dock-id="' + esc(c.id) + '">Stop</button>'
+                    : '<button class="btn-primary" data-dock-op="start" data-dock-id="' + esc(c.id) + '">Start</button>') +
+                  '<button class="btn-danger" data-dock-op="rm" data-dock-id="' + esc(c.id) + '">Remove</button>' +
+                '</div>' +
+              '</div>'
+            ).join("") : '<div class="card" style="text-align:center;color:var(--muted)">No Docker containers found.</div>';
+
+            const tplHtml = '<div class="two-col" style="margin-top:10px">' + state.stacks.map(st =>
+              '<div class="card" style="background:var(--surface2);display:flex;flex-direction:column;justify-content:space-between">' +
+                '<div><div style="display:flex;justify-content:space-between"><strong>' + esc(st.name) + '</strong><span class="mono" style="color:var(--cyan)">:' + st.defaultPort + '</span></div><p style="font-size:12px;color:var(--muted);margin:6px 0">' + esc(st.description) + '</p></div>' +
+                '<button class="btn-secondary" style="width:100%" ' + (t && t.hasDocker ? "" : "disabled") + ' data-deploy-tpl="' + esc(st.id) + '" data-deploy-port="' + st.defaultPort + '">Run ' + esc(st.image) + '</button>' +
+              '</div>'
+            ).join("") + '</div>';
+
+            bodyHtml =
+              (!t || !t.hasDocker ? '<div class="msg-err">Docker CLI not detected on this server. Install Docker in the Real SSH tab to manage containers.</div>' : '') +
+              '<div style="font-weight:700;margin-bottom:6px">Containers (docker ps -a)</div>' + cHtml +
+              '<div style="font-weight:700;margin-top:16px">Deploy Real Docker Container</div>' + tplHtml +
+              '<form id="customDockerForm" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;margin-top:12px">' +
+                '<input id="custImg" placeholder="Docker image (e.g. caddy:alpine)" required />' +
+                '<input id="custName" placeholder="Name (optional)" />' +
+                '<input id="custPort" type="number" value="8085" placeholder="Port" required />' +
+                '<button class="btn-primary" type="submit" ' + (t && t.hasDocker ? "" : "disabled") + '>Deploy</button>' +
+              '</form>';
+          } else if (state.tab === "firewall") {
+            const rulesHtml = fw && fw.rules && fw.rules.length
+              ? fw.rules.map(r =>
+                  '<div class="item-row mono"><span><span style="color:var(--muted)">[' + esc(r.number) + ']</span> <span style="color:var(--cyan)">' + esc(r.to) + '</span> <span style="color:#6ee7b7">' + esc(r.action) + '</span> from ' + esc(r.from) + '</span><button class="btn-danger" data-ufw-del="' + esc(r.number) + '">Delete</button></div>'
+                ).join("")
+              : '<pre class="mono" style="font-size:12px;color:var(--muted);white-space:pre-wrap">' + esc(fw ? fw.rawStatus : "No UFW status loaded") + '</pre>';
+            bodyHtml =
+              '<form id="ufwForm" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">' +
+                '<select id="ufwProto" style="width:90px"><option value="tcp">TCP</option><option value="udp">UDP</option></select>' +
+                '<input id="ufwPort" type="number" value="8080" min="1" max="65535" style="width:110px" />' +
+                '<button class="btn-primary" type="submit" ' + (fw && fw.available ? "" : "disabled") + '>Run ufw allow</button>' +
+              '</form>' +
+              '<div class="card" style="background:var(--surface2)">' + rulesHtml + '</div>';
+          } else if (state.tab === "logs") {
+            bodyHtml = (activeSrv.logs || []).map(l =>
+              '<div class="item-row"><div><span class="pill ' + (l.exitCode === 0 ? "pill-ok" : "pill-bad") + '">exit ' + l.exitCode + '</span> <span class="mono" style="color:var(--cyan);margin-left:6px">' + esc(l.command) + '</span><div style="margin-top:3px">' + esc(l.summary) + '</div></div><span class="mono" style="color:var(--muted)">' + new Date(l.timestamp).toLocaleTimeString() + '</span></div>'
+            ).join("");
+          }
+
+          detailHtml =
+            '<div class="detail">' +
+              '<div class="detail-head">' +
+                '<div>' +
+                  '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+                    '<strong style="font-size:17px;color:#fff">' + esc(activeSrv.name) + '</strong>' +
+                    '<span class="pill ' + (activeSrv.online ? "pill-ok" : "pill-bad") + '">' + (activeSrv.online ? "Online" : "Unreachable") + '</span>' +
+                    '<span class="mono" style="font-size:12px;color:var(--cyan)">' + esc(activeSrv.username + "@" + activeSrv.host + ":" + activeSrv.port) + '</span>' +
+                  '</div>' +
+                  '<div style="font-size:12px;color:var(--muted);margin-top:4px">' + (t ? esc(t.osPrettyName + " · Kernel " + t.kernel + " (" + t.arch + ") · " + t.cpuCores + " vCPU") : esc(activeSrv.lastError || "Ready")) + '</div>' +
+                '</div>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+                  '<button class="btn-secondary" id="probeBtn" ' + (state.loadingLive ? "disabled" : "") + '>' + (state.loadingLive ? "Probing..." : "Probe Now") + '</button>' +
+                  (state.confirmReboot
+                    ? '<button class="btn-warn" id="doRebootBtn">Confirm Reboot?</button><button class="btn-secondary" id="cancelRebootBtn">No</button>'
+                    : '<button class="btn-warn" id="askRebootBtn">Reboot</button>') +
+                  (state.confirmRemove
+                    ? '<button class="btn-danger" id="doRemoveBtn">Confirm Remove?</button><button class="btn-secondary" id="cancelRemoveBtn">No</button>'
+                    : '<button class="btn-danger" id="askRemoveBtn">Remove</button>') +
+                '</div>' +
+              '</div>' +
+              '<div class="tabs">' +
+                [["overview","Live Metrics"],["terminal","Real SSH"],["docker","Docker (" + containers.length + ")"],["firewall","UFW (" + (fw && fw.rules ? fw.rules.length : 0) + ")"],["logs","Audit Log"]]
+                  .map(([id, label]) => '<button class="tab-btn ' + (state.tab === id ? "active" : "") + '" data-tab="' + id + '">' + label + '</button>').join("") +
+              '</div>' +
+              '<div class="tab-body">' +
+                (activeSrv.lastError && !activeSrv.online ? '<div class="msg-err">SSH error: ' + esc(activeSrv.lastError) + '</div>' : '') +
+                (state.actionMsg ? '<div class="' + (state.actionMsg.type === "ok" ? "msg-ok" : "msg-err") + ' mono">' + esc(state.actionMsg.text) + '</div>' : '') +
+                bodyHtml +
+              '</div>' +
+            '</div>';
+        }
+
+        app.innerHTML = summaryHtml + '<div class="layout"><div>' + sidebarHtml + '</div><div>' + detailHtml + '</div></div>';
+        wireEvents(activeSrv);
+      }
+
+      function wireEvents(activeSrv) {
+        document.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => {
+          state.selectedId = b.dataset.sel; state.actionMsg = null; state.confirmReboot = false; state.confirmRemove = false; probeSelected();
+        });
+        document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+          state.tab = b.dataset.tab; state.actionMsg = null; render();
+        });
+        const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+        bind("probeBtn", probeSelected);
+        bind("askRebootBtn", () => { state.confirmReboot = true; render(); });
+        bind("cancelRebootBtn", () => { state.confirmReboot = false; render(); });
+        bind("doRebootBtn", () => { state.confirmReboot = false; runPatch({ action: "reboot" }); });
+        bind("askRemoveBtn", () => { state.confirmRemove = true; render(); });
+        bind("cancelRemoveBtn", () => { state.confirmRemove = false; render(); });
+        bind("doRemoveBtn", async () => {
+          await api("/api/servers/" + encodeURIComponent(state.selectedId), { method: "DELETE" });
+          state.servers = state.servers.filter(s => s.id !== state.selectedId);
+          state.selectedId = state.servers[0] ? state.servers[0].id : null;
+          state.confirmRemove = false;
+          await probeSelected();
+        });
+
+        document.querySelectorAll("[data-dock-op]").forEach(b => b.onclick = () => runPatch({ action: "docker_action", op: b.dataset.dockOp, containerId: b.dataset.dockId }));
+        document.querySelectorAll("[data-deploy-tpl]").forEach(b => b.onclick = () => runPatch({ action: "deploy_stack", templateId: b.dataset.deployTpl, hostPort: Number(b.dataset.deployPort) }));
+        document.querySelectorAll("[data-ufw-del]").forEach(b => b.onclick = () => runPatch({ action: "ufw_delete", ruleNumber: b.dataset.ufwDel }));
+
+        const customDocker = document.getElementById("customDockerForm");
+        if (customDocker) {
+          customDocker.onsubmit = (e) => {
+            e.preventDefault();
+            runPatch({
+              action: "deploy_stack",
+              customImage: document.getElementById("custImg").value.trim(),
+              containerName: document.getElementById("custName").value.trim() || undefined,
+              hostPort: Number(document.getElementById("custPort").value),
+              internalPort: 80
+            });
+          };
+        }
+        const ufwForm = document.getElementById("ufwForm");
+        if (ufwForm) {
+          ufwForm.onsubmit = (e) => {
+            e.preventDefault();
+            runPatch({
+              action: "ufw_allow",
+              port: Number(document.getElementById("ufwPort").value),
+              protocol: document.getElementById("ufwProto").value
+            });
+          };
+        }
+
+        const termOut = document.getElementById("termOut");
+        if (termOut) termOut.scrollTop = termOut.scrollHeight;
+        const execTerm = async (cmd) => {
+          const trimmed = cmd.trim();
+          if (!trimmed || !activeSrv || state.termBusy) return;
+          if (trimmed === "clear") { state.termLog[activeSrv.id] = []; render(); return; }
+          const usedCwd = state.termCwd[activeSrv.id] || "~";
+          state.termHist[activeSrv.id] = [trimmed, ...(state.termHist[activeSrv.id] || []).slice(0, 30)];
+          state.termHistIdx = -1;
+          state.termBusy = true;
+          render();
+          try {
+            const res = await api("/api/servers/" + encodeURIComponent(activeSrv.id) + "/terminal", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ command: trimmed, cwd: usedCwd })
+            });
+            if (res.cwd) state.termCwd[activeSrv.id] = res.cwd;
+            state.termLog[activeSrv.id] = [...(state.termLog[activeSrv.id] || []), { cmd: trimmed, cwd: usedCwd, stdout: res.stdout, stderr: res.stderr, exitCode: res.exitCode, durationMs: res.durationMs }];
+          } catch (e) {
+            state.termLog[activeSrv.id] = [...(state.termLog[activeSrv.id] || []), { cmd: trimmed, cwd: usedCwd, err: e.message }];
+          } finally {
+            state.termBusy = false;
+            render();
+            const inp = document.getElementById("termInput");
+            if (inp) inp.focus();
+          }
+        };
+        document.querySelectorAll("[data-qcmd]").forEach(b => b.onclick = () => execTerm(b.dataset.qcmd));
+        const termForm = document.getElementById("termForm");
+        if (termForm) {
+          termForm.onsubmit = (e) => { e.preventDefault(); execTerm(document.getElementById("termInput").value); };
+        }
+      }
+
+      function renderModal() {
+        const root = document.getElementById("modalRoot");
+        if (!state.modalOpen) { root.innerHTML = ""; return; }
+        const f = state.form;
+        root.innerHTML =
+          '<div class="modal-bg">' +
+            '<div class="modal-card">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
+                '<div><strong style="font-size:16px;color:#fff">Connect Real Linux VPS</strong><div style="font-size:11px;color:var(--muted)">Runs a live SSH handshake &amp; hardware probe</div></div>' +
+                '<button class="btn-secondary" id="closeModalBtn">Close</button>' +
+              '</div>' +
+              (state.modalErr ? '<div class="msg-err">' + esc(state.modalErr) + '</div>' : '') +
+              '<form id="connectForm" style="display:flex;flex-direction:column;gap:10px">' +
+                '<div class="two-col">' +
+                  '<div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Server Label</div><input id="fName" required value="' + esc(f.name) + '" placeholder="e.g. Oracle ARM Free" /></div>' +
+                  '<div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Host / Public IP</div><input id="fHost" required value="' + esc(f.host) + '" placeholder="129.154.xx.xx" /></div>' +
+                '</div>' +
+                '<div class="two-col">' +
+                  '<div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">SSH Username</div><input id="fUser" required value="' + esc(f.username) + '" /></div>' +
+                  '<div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">SSH Port</div><input id="fPort" type="number" required value="' + esc(f.port) + '" /></div>' +
+                '</div>' +
+                '<div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Auth Method</div>' +
+                  '<div class="two-col">' +
+                    '<button type="button" class="btn-secondary" id="authPassBtn" style="' + (f.authType === "password" ? "border-color:var(--emerald);color:#6ee7b7" : "") + '">Password</button>' +
+                    '<button type="button" class="btn-secondary" id="authKeyBtn" style="' + (f.authType === "privateKey" ? "border-color:var(--emerald);color:#6ee7b7" : "") + '">SSH Private Key</button>' +
+                  '</div>' +
+                '</div>' +
+                (f.authType === "password"
+                  ? '<div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">SSH Password</div><input id="fPass" type="password" required value="' + esc(f.password) + '" /></div>'
+                  : '<div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Private Key (PEM / OpenSSH)</div><textarea id="fKey" rows="4" required>' + esc(f.privateKey) + '</textarea></div><div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Key Passphrase (optional)</div><input id="fPhrase" type="password" value="' + esc(f.passphrase) + '" /></div>') +
+                '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px">' +
+                  '<button type="button" class="btn-secondary" id="cancelModalBtn">Cancel</button>' +
+                  '<button type="submit" class="btn-primary" ' + (state.modalBusy ? "disabled" : "") + '>' + (state.modalBusy ? "Testing SSH..." : "Test & Connect") + '</button>' +
+                '</div>' +
+              '</form>' +
+            '</div>' +
+          '</div>';
+
+        const sync = () => {
+          f.name = document.getElementById("fName").value;
+          f.host = document.getElementById("fHost").value;
+          f.username = document.getElementById("fUser").value;
+          f.port = document.getElementById("fPort").value;
+          const p = document.getElementById("fPass"); if (p) f.password = p.value;
+          const k = document.getElementById("fKey"); if (k) f.privateKey = k.value;
+          const ph = document.getElementById("fPhrase"); if (ph) f.passphrase = ph.value;
+        };
+        document.getElementById("closeModalBtn").onclick = () => { state.modalOpen = false; renderModal(); };
+        document.getElementById("cancelModalBtn").onclick = () => { state.modalOpen = false; renderModal(); };
+        document.getElementById("authPassBtn").onclick = () => { sync(); f.authType = "password"; renderModal(); };
+        document.getElementById("authKeyBtn").onclick = () => { sync(); f.authType = "privateKey"; renderModal(); };
+        document.getElementById("connectForm").onsubmit = async (e) => {
+          e.preventDefault();
+          sync();
+          state.modalErr = "";
+          state.modalBusy = true;
+          renderModal();
+          try {
+            const data = await api("/api/servers", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: f.name, host: f.host, port: Number(f.port), username: f.username, authType: f.authType,
+                password: f.authType === "password" ? f.password : undefined,
+                privateKey: f.authType === "privateKey" ? f.privateKey : undefined,
+                passphrase: f.authType === "privateKey" && f.passphrase ? f.passphrase : undefined
+              })
+            });
+            state.servers.unshift(data.server);
+            state.selectedId = data.server.id;
+            state.modalOpen = false;
+            state.form = { name: "", host: "", port: "22", username: "ubuntu", authType: "password", password: "", privateKey: "", passphrase: "" };
+            renderModal();
+            await probeSelected();
+          } catch (err) {
+            state.modalErr = err.message;
+            renderModal();
+          } finally {
+            state.modalBusy = false;
+            renderModal();
+          }
+        };
+      }
+
+      document.getElementById("openConnectBtn").onclick = () => { state.modalErr = ""; state.modalOpen = true; renderModal(); };
+      document.getElementById("refreshBtn").onclick = () => loadInitial();
+      loadInitial();
+    })();
+  </script>
+</body>
+</html>

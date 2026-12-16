@@ -1,0 +1,7 @@
+node_modules/
+data/
+android-app/build/
+*.jks
+*.apk
+*.idsig
+*.log
