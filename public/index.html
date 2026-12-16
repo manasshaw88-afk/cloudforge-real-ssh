@@ -181,7 +181,8 @@
           <div class="sub">Real Linux VPS control panel (zero simulated data)</div>
         </div>
       </div>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-secondary" id="autoLocalBtn">Auto Local SSH</button>
         <button class="btn-secondary" id="refreshBtn">Refresh</button>
         <button class="btn-primary" id="openConnectBtn">+ Connect Real VPS</button>
       </div>
@@ -230,6 +231,30 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
         return data;
+      }
+
+      async function autoConnectLocal() {
+        state.actionMsg = null;
+        const btn = document.getElementById("autoLocalBtn");
+        const emptyBtn = document.getElementById("emptyAutoLocalBtn");
+        if (btn) { btn.disabled = true; btn.textContent = "Connecting 8022..."; }
+        if (emptyBtn) { emptyBtn.disabled = true; emptyBtn.textContent = "Connecting 8022..."; }
+        try {
+          const data = await api("/api/local-ssh/autoconnect", { method: "POST" });
+          const srv = data.server;
+          const idx = state.servers.findIndex(s => s.id === srv.id);
+          if (idx === -1) state.servers.unshift(srv);
+          else state.servers[idx] = srv;
+          state.selectedId = srv.id;
+          state.actionMsg = { type: "ok", text: "Connected to local OpenSSH at " + srv.username + "@" + srv.host + ":" + srv.port };
+          await probeSelected();
+        } catch (e) {
+          state.actionMsg = { type: "err", text: e.message };
+          render();
+        } finally {
+          const b2 = document.getElementById("autoLocalBtn");
+          if (b2) { b2.disabled = false; b2.textContent = "Auto Local SSH"; }
+        }
       }
 
       async function loadInitial() {
@@ -302,16 +327,21 @@
 
         if (state.servers.length === 0) {
           app.innerHTML = summaryHtml +
+            (state.actionMsg ? '<div class="' + (state.actionMsg.type === "ok" ? "msg-ok" : "msg-err") + '">' + esc(state.actionMsg.text) + '</div>' : '') +
             '<div class="empty-box">' +
               '<h2 style="margin:0;color:#fff;font-size:17px">No Real VPS Connected Yet</h2>' +
-              '<p style="color:var(--muted);font-size:12px;max-width:520px;margin:8px auto 16px">Connect any real Linux server (Oracle Cloud Always Free, Google Cloud e2-micro, AWS EC2, DigitalOcean, or local SSH) to run live commands, inspect real hardware, and manage Docker &amp; UFW.</p>' +
-              '<button class="btn-primary" id="emptyConnectBtn">+ Connect Real VPS via SSH</button>' +
+              '<p style="color:var(--muted);font-size:12px;max-width:520px;margin:8px auto 16px">Auto-connect this device\'s real local OpenSSH server (127.0.0.1:8022) in one tap, or connect any remote Linux VPS (Oracle Cloud, Google Cloud, AWS, DigitalOcean).</p>' +
+              '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px">' +
+                '<button class="btn-primary" id="emptyAutoLocalBtn">Auto-Connect Local SSH (8022)</button>' +
+                '<button class="btn-secondary" id="emptyConnectBtn">+ Connect Remote VPS via SSH</button>' +
+              '</div>' +
               '<div class="guide-grid">' +
-                '<div class="card"><strong style="color:#6ee7b7;font-size:12px">Oracle Always Free</strong><div style="font-size:11px;color:var(--muted);margin-top:4px">Up to 2 ARM OCPUs + 12 GB RAM &amp; 200 GB storage (card verification required).</div></div>' +
-                '<div class="card"><strong style="color:var(--cyan);font-size:12px">Google Cloud Always Free</strong><div style="font-size:11px;color:var(--muted);margin-top:4px">1x e2-micro (2 shared vCPU, 1 GB RAM, 30 GB disk) in eligible US regions.</div></div>' +
+                '<div class="card"><strong style="color:#6ee7b7;font-size:12px">Local Termux OpenSSH</strong><div style="font-size:11px;color:var(--muted);margin-top:4px">Runs real sshd on 127.0.0.1:8022 with Ed25519 key auth for instant local shell &amp; stats.</div></div>' +
+                '<div class="card"><strong style="color:var(--cyan);font-size:12px">Oracle / GCP Always Free</strong><div style="font-size:11px;color:var(--muted);margin-top:4px">Oracle 2 ARM OCPUs + 12 GB RAM, or Google Cloud e2-micro (US regions).</div></div>' +
                 '<div class="card"><strong style="color:#a5b4fc;font-size:12px">AWS Free Account Plan</strong><div style="font-size:11px;color:var(--muted);margin-top:4px">$100 sign-up credit + up to $100 earned credits for 6 months with hard spend cap.</div></div>' +
               '</div>' +
             '</div>';
+          document.getElementById("emptyAutoLocalBtn").onclick = autoConnectLocal;
           document.getElementById("emptyConnectBtn").onclick = () => { state.modalErr = ""; state.modalOpen = true; renderModal(); };
           return;
         }
@@ -573,6 +603,19 @@
                 '<button class="btn-secondary" id="closeModalBtn">Close</button>' +
               '</div>' +
               (state.modalErr ? '<div class="msg-err">' + esc(state.modalErr) + '</div>' : '') +
+              '<div class="card" style="background:var(--surface2);margin-bottom:12px;padding:10px">' +
+                '<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px">Auto-Fill Helpers</div>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' +
+                  '<button type="button" class="btn-primary" style="padding:6px 10px;font-size:11px" id="fillLocalSshBtn">Auto-Fill Local SSH (8022)</button>' +
+                  '<button type="button" class="btn-secondary" style="padding:6px 10px;font-size:11px" data-preset-user="ubuntu" data-preset-port="22" data-preset-name="Oracle Ubuntu">Oracle Ubuntu</button>' +
+                  '<button type="button" class="btn-secondary" style="padding:6px 10px;font-size:11px" data-preset-user="opc" data-preset-port="22" data-preset-name="Oracle Linux">Oracle opc</button>' +
+                  '<button type="button" class="btn-secondary" style="padding:6px 10px;font-size:11px" data-preset-user="root" data-preset-port="22" data-preset-name="Linux Root">root :22</button>' +
+                '</div>' +
+                '<div style="display:flex;gap:6px">' +
+                  '<input id="sshPasteInput" placeholder="Paste: ssh user@1.2.3.4 -p 22" style="font-size:12px;padding:6px 9px" />' +
+                  '<button type="button" class="btn-secondary" id="parseSshBtn" style="white-space:nowrap">Auto-Fill</button>' +
+                '</div>' +
+              '</div>' +
               '<form id="connectForm" style="display:flex;flex-direction:column;gap:10px">' +
                 '<div class="two-col">' +
                   '<div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Server Label</div><input id="fName" required value="' + esc(f.name) + '" placeholder="e.g. Oracle ARM Free" /></div>' +
@@ -612,6 +655,44 @@
         document.getElementById("cancelModalBtn").onclick = () => { state.modalOpen = false; renderModal(); };
         document.getElementById("authPassBtn").onclick = () => { sync(); f.authType = "password"; renderModal(); };
         document.getElementById("authKeyBtn").onclick = () => { sync(); f.authType = "privateKey"; renderModal(); };
+        document.querySelectorAll("[data-preset-user]").forEach(b => b.onclick = () => {
+          sync();
+          f.username = b.dataset.presetUser;
+          f.port = b.dataset.presetPort;
+          if (!f.name) f.name = b.dataset.presetName;
+          renderModal();
+        });
+        document.getElementById("parseSshBtn").onclick = () => {
+          sync();
+          const raw = document.getElementById("sshPasteInput").value.trim();
+          const target = raw.match(/(?:^|\s)([a-zA-Z0-9._-]+)@([a-zA-Z0-9.:_-]+)/);
+          const portM = raw.match(/(?:-p|--port)\s+(\d+)/);
+          if (!target) {
+            state.modalErr = "Could not find user@host in pasted command.";
+            renderModal(); return;
+          }
+          f.username = target[1];
+          f.host = target[2];
+          if (portM) f.port = portM[1];
+          if (!f.name) f.name = target[2];
+          state.modalErr = "";
+          renderModal();
+        };
+        document.getElementById("fillLocalSshBtn").onclick = async () => {
+          state.modalErr = "";
+          const btn = document.getElementById("fillLocalSshBtn");
+          btn.disabled = true; btn.textContent = "Preparing key...";
+          try {
+            const p = await api("/api/local-ssh/prepare", { method: "POST" });
+            f.name = p.name; f.host = p.host; f.port = String(p.port);
+            f.username = p.username; f.authType = "privateKey";
+            f.privateKey = p.privateKey; f.passphrase = "";
+            renderModal();
+          } catch (err) {
+            state.modalErr = err.message;
+            renderModal();
+          }
+        };
         document.getElementById("connectForm").onsubmit = async (e) => {
           e.preventDefault();
           sync();
@@ -645,6 +726,7 @@
         };
       }
 
+      document.getElementById("autoLocalBtn").onclick = autoConnectLocal;
       document.getElementById("openConnectBtn").onclick = () => { state.modalErr = ""; state.modalOpen = true; renderModal(); };
       document.getElementById("refreshBtn").onclick = () => loadInitial();
       loadInitial();

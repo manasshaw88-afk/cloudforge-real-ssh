@@ -20,6 +20,12 @@ import {
   shellEscape,
   testAndProbeDirect,
 } from "./lib/ssh.mjs";
+import {
+  autoConnectLocalSsh,
+  getLocalSshCapabilities,
+  prepareLocalSshForAutofill,
+  runBootAutoConnect,
+} from "./lib/local-ssh.mjs";
 
 const PORT = Number(process.env.PORT || 3150);
 const ROOT_DIR = process.cwd();
@@ -80,6 +86,7 @@ async function createSourceTarGz() {
     "README.md",
     "lib/store.mjs",
     "lib/ssh.mjs",
+    "lib/local-ssh.mjs",
     "public/index.html",
   ];
   const parts = [];
@@ -122,6 +129,35 @@ async function handleApi(req, res, pathname) {
 
   if (pathname === "/api/stacks" && req.method === "GET") {
     return sendJson(res, 200, { stacks: REAL_DOCKER_STACKS });
+  }
+
+  if (pathname === "/api/local-ssh/info" && req.method === "GET") {
+    const info = await getLocalSshCapabilities();
+    return sendJson(res, 200, info);
+  }
+
+  if (pathname === "/api/local-ssh/prepare" && req.method === "POST") {
+    try {
+      const prepared = await prepareLocalSshForAutofill();
+      return sendJson(res, 200, prepared);
+    } catch (err) {
+      return sendJson(res, 400, {
+        error:
+          err instanceof Error ? err.message : "Local SSH preparation failed",
+      });
+    }
+  }
+
+  if (pathname === "/api/local-ssh/autoconnect" && req.method === "POST") {
+    try {
+      const result = await autoConnectLocalSsh();
+      return sendJson(res, result.created ? 201 : 200, result);
+    } catch (err) {
+      return sendJson(res, 400, {
+        error:
+          err instanceof Error ? err.message : "Local SSH auto-connect failed",
+      });
+    }
   }
 
   // GET / POST /api/servers
@@ -470,4 +506,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`CloudForge Real SSH running at http://127.0.0.1:${PORT}`);
+  runBootAutoConnect().catch((err) => {
+    console.warn("[auto-connect] boot error:", err);
+  });
 });
